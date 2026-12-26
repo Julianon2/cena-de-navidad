@@ -1,3 +1,82 @@
+// ---------- Sonido (sintetizado, sin archivos externos) ----------
+const sonido = {
+  activo: false,
+  ctx: null,
+
+  obtenerCtx() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AudioCtx();
+    }
+    if (this.ctx.state === "suspended") this.ctx.resume();
+    return this.ctx;
+  },
+
+  tono(freq, inicio, duracion, volumen = 0.22) {
+    const ctx = this.obtenerCtx();
+    const t = ctx.currentTime + inicio;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(volumen, t + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + duracion);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + duracion + 0.05);
+  },
+
+  ding(indice = 0) {
+    if (!this.activo) return;
+    const escala = [523.25, 587.33, 659.25, 698.46, 783.99, 880.0, 987.77];
+    this.tono(escala[indice % escala.length], 0, 0.5, 0.18);
+  },
+
+  arpegio() {
+    if (!this.activo) return;
+    [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => this.tono(freq, i * 0.09, 0.6, 0.16));
+  },
+};
+
+function configurarBotonSonido() {
+  const boton = document.getElementById("boton-sonido");
+  if (!boton) return;
+
+  sonido.activo = localStorage.getItem("sonidoCena") === "on";
+  actualizarBoton();
+
+  boton.addEventListener("click", () => {
+    sonido.activo = !sonido.activo;
+    localStorage.setItem("sonidoCena", sonido.activo ? "on" : "off");
+    actualizarBoton();
+    if (sonido.activo) {
+      sonido.obtenerCtx();
+      sonido.arpegio();
+      lanzarConfeti(boton);
+    }
+  });
+
+  function actualizarBoton() {
+    boton.setAttribute("aria-pressed", String(sonido.activo));
+    boton.querySelector(".icono").textContent = sonido.activo ? "🔔" : "🔕";
+  }
+}
+
+function lanzarConfeti(origen) {
+  const r = origen.getBoundingClientRect();
+  const emojis = ["🎄", "✨", "🔔", "⭐"];
+  for (let i = 0; i < 8; i++) {
+    const pieza = document.createElement("span");
+    pieza.className = "confeti";
+    pieza.textContent = emojis[i % emojis.length];
+    pieza.style.left = r.left + r.width / 2 + (Math.random() * 60 - 30) + "px";
+    pieza.style.top = r.top + "px";
+    document.body.appendChild(pieza);
+    setTimeout(() => pieza.remove(), 1200);
+  }
+}
+
 // ---------- Formato moneda ----------
 const formatoCOP = new Intl.NumberFormat("es-CO", {
   style: "currency",
@@ -35,7 +114,7 @@ function renderAportes() {
   lista.innerHTML = ordenados
     .map(
       (a, i) => `
-      <div class="fila-recibo">
+      <div class="fila-recibo" style="--i:${i}">
         <span class="idx mono">${String(i + 1).padStart(2, "0")}</span>
         <span class="nombre">${a.nombre}</span>
         <span class="leader"></span>
@@ -48,6 +127,10 @@ function renderAportes() {
   document.getElementById("conteo-personas").textContent = `${APORTES.length} ${
     APORTES.length === 1 ? "persona ha aportado" : "personas han aportado"
   }`;
+
+  document.querySelectorAll(".fila-recibo").forEach((fila, i) => {
+    fila.addEventListener("click", () => sonido.ding(i));
+  });
 }
 
 // ---------- Contador animado del total ----------
@@ -55,6 +138,7 @@ function animarTotal() {
   const total = APORTES.reduce((acc, a) => acc + a.valor, 0);
   const el = document.getElementById("total-valor");
   const mini = document.getElementById("total-mini");
+  const ticket = document.getElementById("ticket");
   const duracion = 1400;
   const inicio = performance.now();
 
@@ -64,7 +148,12 @@ function animarTotal() {
     const valorActual = formatoCOP.format(Math.floor(total * facilitado));
     el.textContent = valorActual;
     if (mini) mini.textContent = valorActual;
-    if (progreso < 1) requestAnimationFrame(paso);
+    if (progreso < 1) {
+      requestAnimationFrame(paso);
+    } else if (ticket) {
+      ticket.classList.add("destello");
+      sonido.arpegio();
+    }
   }
   requestAnimationFrame(paso);
 }
@@ -105,4 +194,5 @@ document.addEventListener("DOMContentLoaded", () => {
   renderPago();
   animarTotal();
   inclinarTicket();
+  configurarBotonSonido();
 });
