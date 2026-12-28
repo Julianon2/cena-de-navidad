@@ -22,6 +22,8 @@ const APORTES = [
   { nombre: "Mamá de Alexandra", valor: 50000, fecha: "2026-12-26", mensaje: "" },
   { nombre: "Hermana de Alexandra", valor: 50000, fecha: "2026-12-26", mensaje: "" },
   { nombre: "Sobrino de Alexandra", valor: 50000, fecha: "2026-12-26", mensaje: "" },  
+  { nombre: "Astrid Saldarriaga", valor: 50000, fecha: "2026-12-26", mensaje: "" },  
+  { nombre: "Esposo de Astrid -  Emilio", valor: 50000, fecha: "2026-12-26", mensaje: "" },  
 ];
 
 // Datos de pago (opcional, se muestran en la sección "Cómo aportar")
